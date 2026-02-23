@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flying Face Game</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { background: linear-gradient(#70c5ce, #ffffff); font-family: Arial, sans-serif; overflow: hidden; }
+    canvas { display: block; }
+    #info { position: absolute; left: 10px; top: 10px; color: #000; font-weight: bold }
+  </style>
+</head>
+<body>
+  <div id="info">Click or tap to flap</div>
+  <canvas id="gameCanvas"></canvas>
+
+  <script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Image located in repo at bird.png/8721a331-e00c-4560-b2f8-4bb5ed332a33.jpeg
+  const birdImg = new Image();
+  birdImg.src = 'bird.png/8721a331-e00c-4560-b2f8-4bb5ed332a33.jpeg';
+
+  const obstacleEmoji = '😎';
+
+  let gameState = 'start';
+  let score = 0;
+  let highScore = parseInt(localStorage.getItem('highScore'), 10) || 0;
+  let frame = 0;
+
+  const bird = { x: 100, y: canvas.height/2, width: 100, height: 100, gravity: 0.6, lift: -12, velocity: 0 };
+  let pipes = [];
+
+  function resetGame() {
+    bird.y = canvas.height/2;
+    bird.velocity = 0;
+    pipes = [];
+    score = 0;
+    frame = 0;
+    gameState = 'playing';
+  }
+
+  document.addEventListener('click', handleInput);
+  document.addEventListener('touchstart', handleInput);
+
+  function handleInput() {
+    if (gameState === 'start') resetGame();
+    else if (gameState === 'playing') bird.velocity = bird.lift;
+    else if (gameState === 'gameover') gameState = 'start';
+  }
+
+  function createPipe() {
+    const gap = Math.min(500, canvas.height * 0.45);
+    const maxHeight = canvas.height / 3;
+    const topHeight = Math.random() * maxHeight;
+    pipes.push({ x: canvas.width, width: 130, top: topHeight, bottom: canvas.height - topHeight - gap });
+  }
+
+  function updateBird() {
+    bird.velocity += bird.gravity;
+    bird.y += bird.velocity;
+    if (bird.y + bird.height >= canvas.height) gameState = 'gameover';
+    if (bird.y <= 0) bird.y = 0;
+  }
+
+  function updatePipes() {
+    pipes.forEach(pipe => {
+      pipe.x -= 5;
+      if (bird.x < pipe.x + pipe.width && bird.x + bird.width > pipe.x && (bird.y < pipe.top || bird.y + bird.height > canvas.height - pipe.bottom)) {
+        gameState = 'gameover';
+      }
+      if (!pipe.scored && pipe.x + pipe.width < bird.x) { pipe.scored = true; score++; if (score > highScore) { highScore = score; localStorage.setItem('highScore', highScore); } }
+    });
+    pipes = pipes.filter(p => p.x + p.width > 0);
+  }
+
+  function drawBird() {
+    if (birdImg.complete && birdImg.naturalWidth) ctx.drawImage(birdImg, bird.x, bird.y, bird.width, bird.height);
+    else { ctx.fillStyle = 'red'; ctx.fillRect(bird.x, bird.y, bird.width, bird.height); }
+  }
+
+  function drawPipes() {
+    pipes.forEach(pipe => {
+      ctx.font = '80px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'black';
+      const topEmojis = Math.max(0, Math.ceil(pipe.top / 80));
+      for (let i=0;i<topEmojis;i++) ctx.fillText(obstacleEmoji, pipe.x + pipe.width/2, (i+1)*80);
+      const bottomStart = canvas.height - pipe.bottom; const bottomEmojis = Math.max(0, Math.ceil(pipe.bottom / 80));
+      for (let i=0;i<bottomEmojis;i++) ctx.fillText(obstacleEmoji, pipe.x + pipe.width/2, bottomStart + (i+1)*80);
+    });
+  }
+
+  function drawText(text, size, y) { ctx.fillStyle='black'; ctx.font = size + 'px Arial'; ctx.textAlign='center'; ctx.fillText(text, canvas.width/2, y); }
+
+  function gameLoop() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    if (gameState === 'playing') {
+      if (frame % 90 === 0) createPipe();
+      updateBird(); updatePipes(); drawPipes(); drawBird(); ctx.font='30px Arial'; ctx.fillStyle='black'; ctx.fillText('Score: ' + score, 80, 50);
+    } else if (gameState === 'start') { drawText('Flying Face Game',45,canvas.height/2-40); drawText('Click or Tap to Start',28,canvas.height/2); drawText('High Score: '+highScore,24,canvas.height/2+40); }
+    else if (gameState === 'gameover') { drawText('Game Over',45,canvas.height/2-40); drawText('Score: '+score,28,canvas.height/2); drawText('Click to Restart',24,canvas.height/2+40); }
+    frame++; requestAnimationFrame(gameLoop);
+  }
+  gameLoop();
+  </script>
+</body>
+</html>
